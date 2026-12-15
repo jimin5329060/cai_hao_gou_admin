@@ -1,0 +1,31 @@
+/* 全局基础样式：重置默认边距、设置字体与主题色，供所有页面共享 */
+
+/* 盒模型统一为 border-box，避免 padding 撑开宽度导致布局错位 */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* 清除浏览器默认外边距 */
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  /* 中文优先使用系统字体，渲染更自然 */
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Microsoft YaHei', sans-serif;
+  /* 页面背景：极浅灰，衬托白色内容卡片 */
+  background-color: #f5f7fa;
+  color: #1d2129;
+}
+
+/* Element Plus 主色调覆盖为品牌绿，与用户端 App 保持一致 */
+:root {
+  --el-color-primary: #00b578;
+}
