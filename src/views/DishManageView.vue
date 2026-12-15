@@ -87,6 +87,18 @@
                 <el-button link type="danger">下架</el-button>
               </template>
             </el-popconfirm>
+            <!-- 已下架的菜品可重新上架 -->
+            <el-popconfirm
+              v-else
+              title="确定重新上架该菜品吗？上架后 App 端将重新展示。"
+              confirm-button-text="重新上架"
+              cancel-button-text="取消"
+              @confirm="handleRestore(row)"
+            >
+              <template #reference>
+                <el-button link type="success">重新上架</el-button>
+              </template>
+            </el-popconfirm>
           </template>
         </el-table-column>
       </el-table>
@@ -186,6 +198,7 @@ import {
   createDish,
   updateDish,
   removeDish,
+  updateDishStatus,
   uploadDishImage,
 } from '../api/dish';
 
@@ -350,6 +363,16 @@ async function handleSubmit() {
 async function handleRemove(row) {
   await removeDish(row.id);
   ElMessage.success('已下架');
+  await loadDishes();
+}
+
+/**
+ * 重新上架菜品（将 is_active 置回 true），成功后刷新列表。
+ * @param {object} row 表格行菜品数据
+ */
+async function handleRestore(row) {
+  await updateDishStatus(row.id, true);
+  ElMessage.success('已重新上架');
   await loadDishes();
 }
 

@@ -39,6 +39,16 @@ export function removeDish(id) {
 }
 
 /**
+ * 修改菜品上下架状态（支持下架后重新上架）。
+ * @param {number} id 菜品 id
+ * @param {boolean} isActive true 上架 / false 下架
+ * @returns {Promise<object>} 更新后的菜品
+ */
+export function updateDishStatus(id, isActive) {
+  return request.patch(`/admin/dishes/${id}/status`, { is_active: isActive });
+}
+
+/**
  * 上传菜品图片。
  * 注意：不手动设置 Content-Type，让浏览器自动带上 multipart 边界。
  * @param {File} file 图片文件
