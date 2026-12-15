@@ -55,12 +55,19 @@
         <el-table-column prop="category" label="分类" width="110">
           <template #default="{ row }">{{ row.category || '-' }}</template>
         </el-table-column>
-        <el-table-column label="价格" width="100">
-          <template #default="{ row }">¥{{ Number(row.price).toFixed(2) }}</template>
-        </el-table-column>
-        <el-table-column label="库存" width="90">
+        <el-table-column label="价格" width="150">
           <template #default="{ row }">
-            {{ row.stock === null || row.stock === undefined ? '不限' : row.stock }}
+            <div class="price-cell">¥{{ Number(row.price).toFixed(2) }}/{{ row.unit || '份' }}</div>
+            <div v-if="specText(row)" class="spec-cell">{{ specText(row) }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="库存" width="110">
+          <template #default="{ row }">
+            {{
+              row.stock === null || row.stock === undefined
+                ? '不限'
+                : `${row.stock} ${row.unit || '份'}`
+            }}
           </template>
         </el-table-column>
         <el-table-column label="状态" width="90">
@@ -143,14 +150,49 @@
         </el-form-item>
 
         <el-form-item label="价格" prop="price">
-          <el-input-number
-            v-model="form.price"
-            :min="0.01"
-            :precision="2"
-            :step="1"
-            controls-position="right"
-          />
-          <span class="unit">元</span>
+          <div class="price-editor">
+            <!-- 单位放在价格输入框左侧：管理端先选售卖单位，再填每单位价格 -->
+            <div class="price-row">
+              <el-select
+                v-model="form.unit"
+                class="unit-select"
+                placeholder="单位"
+                filterable
+                allow-create
+                default-first-option
+                @change="handleUnitChange"
+              >
+                <el-option v-for="unit in unitOptions" :key="unit" :label="unit" :value="unit" />
+              </el-select>
+              <el-input-number
+                v-model="form.price"
+                :min="0.01"
+                :precision="2"
+                :step="1"
+                controls-position="right"
+              />
+              <span class="unit">元/{{ form.unit || '份' }}</span>
+            </div>
+            <!-- 净含量：告诉用户每单位大约多少克；单位为「斤」时固定 500 克不可修改 -->
+            <div class="price-row">
+              <span class="weight-label">净含量</span>
+              <el-input-number
+                v-model="form.weight_g"
+                class="weight-input"
+                :min="1"
+                :max="99999"
+                :step="50"
+                :precision="0"
+                :value-on-clear="null"
+                :disabled="form.unit === '斤'"
+                controls-position="right"
+                placeholder="选填"
+              />
+              <span class="unit">克/{{ form.unit || '份' }}</span>
+            </div>
+            <!-- 用户端展示预览：提交前让管理员确认「多少钱、多少克」的最终文案 -->
+            <div class="price-preview">{{ pricePreview }}</div>
+          </div>
         </el-form-item>
 
         <el-form-item label="分类" prop="category">
@@ -166,7 +208,7 @@
             controls-position="right"
             placeholder="留空表示不限库存"
           />
-          <span class="unit">份（留空不限）</span>
+          <span class="unit">{{ form.unit || '份' }}（留空不限）</span>
         </el-form-item>
 
         <el-form-item label="描述" prop="description">
@@ -246,15 +288,73 @@ const uploading = ref(false);
 // 表单引用（用于校验）
 const formRef = ref(null);
 
-// 表单数据（与后端 DishCreate 字段一致）
+// 常用售卖单位（下拉可直接选择，也支持输入自定义单位）
+const unitOptions = ['份', '斤', '盒', '袋', '把', '个', '瓶', '箱'];
+
+// 「斤」固定换算：1 斤 = 500 克（与后端 CRUD、App 端展示规则一致）
+const JIN_UNIT = '斤';
+const JIN_WEIGHT_G = 500;
+
+// 表单数据（与后端 DishCreate/DishUpdate 字段一致）
 const form = reactive({
   name: '',
   image: null,
   price: 1,
+  // 售卖单位：显示在价格输入框左侧
+  unit: '份',
+  // 每单位净含量（克），null 表示未填写（按斤售卖时固定 500）
+  weight_g: null,
   category: '',
   description: '',
   stock: null,
 });
+
+/**
+ * 生成克重展示文案，管理端预览/表格与 App 端展示规则保持一致。
+ * @param {object} dish 含 unit 与 weight_g 的菜品对象
+ * @returns {string} 如「500g/斤」「约300g/份」；未填写克重时返回空串
+ */
+function specText(dish) {
+  const unit = (dish.unit || '份').trim() || '份';
+  // 斤固定 500 克：即使历史数据 weight_g 为空也展示 500g/斤
+  if (unit === JIN_UNIT) {
+    return '500g/斤';
+  }
+  const weight = Number(dish.weight_g);
+  if (!dish.weight_g || !Number.isFinite(weight) || weight <= 0) {
+    return '';
+  }
+  return `约${weight}g/${unit}`;
+}
+
+// 用户端展示预览：如「用户端展示：¥18.00/斤 · 500g/斤」
+const pricePreview = computed(() => {
+  const unit = (form.unit || '份').trim() || '份';
+  const price = Number(form.price);
+  const amount = Number.isFinite(price) ? price.toFixed(2) : '0.00';
+  const spec = specText({
+    unit,
+    weight_g: unit === JIN_UNIT ? JIN_WEIGHT_G : form.weight_g,
+  });
+  return `用户端展示：¥${amount}/${unit}${spec ? ` · ${spec}` : ''}`;
+});
+
+/**
+ * 单位切换时联动净含量。
+ * - 切到「斤」：自动写入 500 克（输入框禁用，保证 1 斤 = 500 克）
+ * - 从「斤」切到其他单位：清除自动带入的 500 克，避免误当每份 500g
+ * @param {string} unit 新选中的售卖单位
+ */
+function handleUnitChange(unit) {
+  const cleaned = (unit || '').trim();
+  if (cleaned === JIN_UNIT) {
+    form.unit = JIN_UNIT;
+    form.weight_g = JIN_WEIGHT_G;
+  } else if (form.weight_g === JIN_WEIGHT_G) {
+    form.unit = cleaned;
+    form.weight_g = null;
+  }
+}
 
 // 表单校验规则：名称必填、价格必填且大于 0
 const formRules = {
@@ -279,6 +379,9 @@ function openEditDialog(row) {
   form.name = row.name ?? '';
   form.image = row.image ?? null;
   form.price = Number(row.price ?? 0);
+  // 历史菜品没有 unit 字段时按「份」兜底；单位为斤时克重固定 500
+  form.unit = row.unit || '份';
+  form.weight_g = form.unit === JIN_UNIT ? JIN_WEIGHT_G : row.weight_g ?? null;
   form.category = row.category ?? '';
   form.description = row.description ?? '';
   form.stock = row.stock ?? null;
@@ -293,6 +396,8 @@ function resetForm() {
   form.name = '';
   form.image = null;
   form.price = 1;
+  form.unit = '份';
+  form.weight_g = null;
   form.category = '';
   form.description = '';
   form.stock = null;
@@ -329,13 +434,34 @@ async function handleSubmit() {
   if (!valid || saving.value) {
     return;
   }
+
+  // 单位校验：下拉未清空时一般不会为空，这里兜底防止自定义输入空白或超长
+  const unit = (form.unit || '').trim();
+  if (!unit) {
+    ElMessage.warning('请选择或输入售卖单位');
+    return;
+  }
+  if (unit.length > 10) {
+    ElMessage.warning('售卖单位最多 10 个字');
+    return;
+  }
   saving.value = true;
+
+  // 按斤售卖固定提交 500 克；其他单位留空转 null（表示不展示克重）
+  let weightG = null;
+  if (unit === JIN_UNIT) {
+    weightG = JIN_WEIGHT_G;
+  } else if (form.weight_g !== null && form.weight_g !== undefined) {
+    weightG = Number(form.weight_g);
+  }
 
   // 组装请求体：空分类/描述转 null，避免提交空字符串覆盖
   const payload = {
     name: form.name.trim(),
     image: form.image || null,
     price: Number(form.price),
+    unit,
+    weight_g: weightG,
     category: form.category?.trim() ? form.category.trim() : null,
     description: form.description?.trim() ? form.description.trim() : null,
     stock: form.stock === null || form.stock === undefined ? null : Number(form.stock),
@@ -446,5 +572,57 @@ loadDishes();
   margin-left: 10px;
   font-size: 13px;
   color: #86909c;
+}
+
+/* 价格编辑区：单位 + 单价一行，净含量一行，下方为用户端展示预览 */
+.price-editor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+}
+
+.price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.price-row .unit {
+  margin-left: 0;
+}
+
+.unit-select {
+  width: 92px;
+}
+
+.weight-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.weight-input {
+  width: 140px;
+}
+
+.price-preview {
+  font-size: 12px;
+  color: #86909c;
+  line-height: 1.5;
+}
+
+/* 表格价格列：主行展示「¥单价/单位」，副行展示克重 */
+.price-cell {
+  font-weight: 600;
+  color: #303133;
+  line-height: 1.4;
+}
+
+.spec-cell {
+  margin-top: 2px;
+  font-size: 12px;
+  color: #86909c;
+  line-height: 1.4;
 }
 </style>

@@ -12,7 +12,7 @@ export function listAdminDishes() {
 
 /**
  * 上架新菜品。
- * @param {object} data 菜品信息：name/image/price/category/description/stock
+ * @param {object} data 菜品信息：name/image/price/unit/weight_g/category/description/stock
  * @returns {Promise<object>} 新建的菜品
  */
 export function createDish(data) {
