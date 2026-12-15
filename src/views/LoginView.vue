@@ -1,6 +1,7 @@
 <!--
   管理员登录页
   手机号 + 密码登录；登录成功后后端会校验 role=admin，非管理员会被拒绝。
+  支持「记住密码」：勾选并登录成功后保存账号密码，下次打开自动回填。
   登录成功跳到菜品管理页。
 -->
 <template>
@@ -19,11 +20,14 @@
         :model="form"
         :rules="rules"
         label-position="top"
+        autocomplete="off"
         @submit.prevent="handleSubmit"
       >
         <el-form-item label="手机号" prop="phone">
           <el-input
             v-model="form.phone"
+            name="admin-phone"
+            autocomplete="off"
             placeholder="请输入管理员手机号"
             maxlength="11"
             clearable
@@ -32,12 +36,21 @@
         <el-form-item label="密码" prop="password">
           <el-input
             v-model="form.password"
+            name="admin-password"
+            autocomplete="new-password"
             type="password"
             placeholder="请输入密码"
             show-password
             @keyup.enter="handleSubmit"
           />
         </el-form-item>
+
+        <!-- 记住密码：打开页面时若本地有记录会自动勾选并回填上方账号密码 -->
+        <div class="remember-row">
+          <el-checkbox v-model="form.remember" @change="handleRememberChange">
+            记住密码
+          </el-checkbox>
+        </div>
 
         <el-button
           type="primary"
@@ -57,9 +70,17 @@ import { reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '../store/user';
+import {
+  loadRememberedCredential,
+  saveRememberedCredential,
+  clearRememberedCredential,
+} from '../utils/credentialStorage';
 
 const router = useRouter();
 const userStore = useUserStore();
+
+// 页面打开时先读取本地记住的账号密码，用于初始化表单并自动勾选
+const remembered = loadRememberedCredential();
 
 // 表单引用
 const formRef = ref(null);
@@ -68,8 +89,10 @@ const submitting = ref(false);
 
 // 登录表单数据
 const form = reactive({
-  phone: '',
-  password: '',
+  phone: remembered?.phone ?? '',
+  password: remembered?.password ?? '',
+  // 本地存在有效的记住记录时默认勾选，否则不勾选
+  remember: Boolean(remembered),
 });
 
 // 校验规则：手机号 11 位、密码至少 6 位（与后端注册规则保持一致）
@@ -89,6 +112,18 @@ const rules = {
 };
 
 /**
+ * 「记住密码」勾选状态变化。
+ * 取消勾选时立即清除本地保存的账号密码；
+ * 否则用户取消勾选后未提交登录就刷新/关闭页面，旧记录仍会在下次被回填。
+ * @param {boolean} checked 当前是否勾选
+ */
+function handleRememberChange(checked) {
+  if (!checked) {
+    clearRememberedCredential();
+  }
+}
+
+/**
  * 提交登录。
  * 校验表单 → 调 store.login（含管理员角色校验）→ 成功跳菜品管理页。
  */
@@ -102,7 +137,19 @@ async function handleSubmit() {
   }
   submitting.value = true;
   try {
-    await userStore.login(form.phone.trim(), form.password);
+    const phone = form.phone.trim();
+    await userStore.login(phone, form.password);
+    // 仅在登录成功后处理记住密码：勾选则保存，未勾选则清除旧记录
+    if (form.remember) {
+      saveRememberedCredential(phone, form.password);
+    } else {
+      // 未勾选「记住密码」：清除本地记录并立即清空表单内容，
+      // 避免退出后重新登录时输入框仍残留本次填写的账号密码
+      clearRememberedCredential();
+      form.phone = '';
+      form.password = '';
+      form.remember = false;
+    }
     ElMessage.success('登录成功');
     router.push('/dishes');
   } catch (error) {
@@ -156,8 +203,14 @@ async function handleSubmit() {
   color: #86909c;
 }
 
+.remember-row {
+  margin: -6px 0 14px;
+  display: flex;
+  align-items: center;
+}
+
 .login-btn {
   width: 100%;
-  margin-top: 8px;
+  margin-top: 0;
 }
 </style>
