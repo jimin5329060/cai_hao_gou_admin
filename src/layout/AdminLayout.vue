@@ -1,6 +1,6 @@
 <!--
   管理后台主布局
-  左侧导航（当前只有「菜品管理」）+ 顶部栏（管理员信息、退出登录）+ 内容区。
+  左侧导航（菜品管理 / 订单管理）+ 顶部栏（管理员信息、退出登录）+ 内容区。
   子页面通过 <router-view> 渲染在内容区。
 -->
 <template>
@@ -22,13 +22,17 @@
           <el-icon><Dish /></el-icon>
           <span>菜品管理</span>
         </el-menu-item>
+        <el-menu-item index="/orders">
+          <el-icon><Tickets /></el-icon>
+          <span>订单管理</span>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
     <el-container>
       <!-- 顶部栏 -->
       <el-header class="topbar">
-        <div class="page-title">菜品管理</div>
+        <div class="page-title">{{ pageTitle }}</div>
         <div class="user-area">
           <span class="user-name">{{ userStore.displayName }}</span>
           <el-button link type="danger" @click="handleLogout">退出登录</el-button>
@@ -46,7 +50,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Dish } from '@element-plus/icons-vue';
+import { Dish, Tickets } from '@element-plus/icons-vue';
 import { useUserStore } from '../store/user';
 
 const route = useRoute();
@@ -55,6 +59,9 @@ const userStore = useUserStore();
 
 // 当前高亮菜单项跟随路由路径
 const activeMenu = computed(() => route.path);
+
+// 顶部栏标题跟随当前路由 meta.title（菜品管理 / 订单管理）
+const pageTitle = computed(() => route.meta.title || '菜品管理');
 
 /**
  * 退出登录：清空登录态并回到登录页。

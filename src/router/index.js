@@ -23,6 +23,12 @@ const routes = [
         component: () => import('../views/DishManageView.vue'),
         meta: { title: '菜品管理', requiresAuth: true },
       },
+      {
+        path: 'orders',
+        name: 'OrderManage',
+        component: () => import('../views/OrderManageView.vue'),
+        meta: { title: '订单管理', requiresAuth: true },
+      },
     ],
   },
   {
