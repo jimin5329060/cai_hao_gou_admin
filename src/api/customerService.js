@@ -39,7 +39,7 @@ export function listConversationMessages(conversationId, beforeId = null, limit 
 /**
  * 管理员向指定会话发送消息。
  * @param {number} conversationId 会话 id
- * @param {object} payload 消息体：msg_type/content/image_url/order_id/client_msg_id
+ * @param {object} payload 消息体：msg_type/content/image_url/voice_url/voice_duration/order_id/client_msg_id
  * @returns {Promise<object>} 新建或幂等命中的消息
  */
 export function sendConversationMessage(conversationId, payload) {

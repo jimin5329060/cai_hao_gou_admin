@@ -1,6 +1,7 @@
 <!--
   客服工作台页面
-  功能：平台统一客服池，管理员可查看全部用户的会话与聊天记录并实时回复。
+  功能：平台统一客服池，管理员可查看全部用户的会话与聊天记录并实时回复；
+        用户发来的语音消息以气泡形式展示，可直接点击播放。
   布局：左侧会话列表 + 中间聊天窗口 + 右侧用户资料与最近订单侧栏。
   数据：REST 负责会话/历史/发送/已读/订单查询，WebSocket 负责实时推送与断线重连。
 -->
@@ -140,6 +141,20 @@
                     class="chat-image"
                     preview-teleported
                   />
+                  <!-- 语音消息：原生 audio 控件点击播放，右侧展示时长 -->
+                  <div v-else-if="firstMsg(item).msg_type === 'voice'" class="voice-bubble">
+                    <audio
+                      v-if="firstMsg(item).voice_url"
+                      :src="firstMsg(item).voice_url"
+                      controls
+                      preload="none"
+                      class="voice-player"
+                    />
+                    <span v-else>[语音文件不可用]</span>
+                    <span class="voice-duration">
+                      {{ formatVoiceDuration(firstMsg(item).voice_duration) }}
+                    </span>
+                  </div>
                   <!-- 订单卡片消息 -->
                   <div v-else-if="firstMsg(item).msg_type === 'order' && firstMsg(item).order" class="order-card">
                     <div class="order-card-head">
@@ -515,6 +530,17 @@ function lastMsg(item) {
 /** 是否为「同分钟连续图片」合并组（单张图片仍走原有单图气泡） */
 function isGroup(item) {
   return item.messages.length > 1;
+}
+
+/**
+ * 语音时长展示：后端返回秒数（1~60），追加角标符号便于识别。
+ * 老消息或字段缺失时按 0 秒兜底，不抛异常。
+ * @param {number|string|null} value 语音时长秒数
+ * @returns {string} 展示文本，如 8″
+ */
+function formatVoiceDuration(value) {
+  const seconds = Number(value) || 0;
+  return `${seconds}″`;
 }
 
 /**
@@ -1180,6 +1206,34 @@ onBeforeUnmount(() => {
   background-color: #fff;
   border: 1px solid #ebeef5;
   white-space: normal;
+}
+
+/* 语音气泡：白底 + 原生 audio 控件，宽度按内容收缩，用户/客服消息保持一致 */
+.msg-bubble.voice {
+  padding: 6px 10px;
+  background-color: #fff;
+  border: 1px solid #ebeef5;
+  white-space: normal;
+}
+
+.voice-bubble {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 180px;
+  color: #1d2129;
+  font-size: 13px;
+}
+
+.voice-player {
+  width: 165px;
+  height: 32px;
+}
+
+.voice-duration {
+  flex-shrink: 0;
+  color: #86909c;
+  font-size: 12px;
 }
 
 /* 聊天图片：外层不设固定宽高，最大宽度 250px，高度随原图比例自动放大 */
