@@ -41,6 +41,23 @@
         <el-table-column label="用户" width="100">
           <template #default="{ row }">用户 #{{ row.user_id }}</template>
         </el-table-column>
+        <!-- 收货信息：下单时的地址快照，地址后续修改/删除不影响历史订单 -->
+        <el-table-column label="收货信息" min-width="200">
+          <template #default="{ row }">
+            <template v-if="row.shipping_receiver || row.shipping_address">
+              <div class="shipping-receiver">
+                {{ row.shipping_receiver || '-' }}
+                <span v-if="row.shipping_phone" class="shipping-phone">
+                  {{ row.shipping_phone }}
+                </span>
+              </div>
+              <div class="shipping-address">
+                {{ row.shipping_address || '-' }}
+              </div>
+            </template>
+            <span v-else class="muted">-</span>
+          </template>
+        </el-table-column>
         <el-table-column label="菜品明细" min-width="230">
           <template #default="{ row }">
             <div
@@ -403,6 +420,26 @@ loadOrders();
 .total-amount {
   font-weight: 600;
   color: #00b578;
+}
+
+/* 收货信息：收货人一行，地址一行，地址允许折行展示 */
+.shipping-receiver {
+  color: #303133;
+  line-height: 1.6;
+}
+
+.shipping-phone {
+  margin-left: 6px;
+  color: #86909c;
+  font-size: 12px;
+}
+
+.shipping-address {
+  color: #606266;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+  word-break: break-all;
 }
 
 .muted {
