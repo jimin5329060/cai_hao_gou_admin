@@ -86,17 +86,17 @@
             </el-button>
           </div>
           <div
-            v-for="msg in messages"
-            :key="msg.id"
+            v-for="item in displayItems"
+            :key="item.key"
             class="msg-row"
-            :class="msg.sender_type"
+            :class="firstMsg(item).sender_type"
           >
-            <template v-if="msg.sender_type === 'system'">
-              <div class="system-msg">{{ msg.content }}</div>
+            <template v-if="firstMsg(item).sender_type === 'system'">
+              <div class="system-msg">{{ firstMsg(item).content }}</div>
             </template>
             <template v-else>
               <el-avatar
-                v-if="msg.sender_type === 'user'"
+                v-if="firstMsg(item).sender_type === 'user'"
                 :size="34"
                 :src="activeConversation.user_avatar || undefined"
                 class="msg-avatar"
@@ -104,49 +104,73 @@
                 {{ avatarText(activeConversation) }}
               </el-avatar>
               <div class="msg-body">
-                <div class="msg-bubble" :class="[msg.sender_type, msg.msg_type]">
+                <div class="msg-bubble" :class="[firstMsg(item).sender_type, firstMsg(item).msg_type]">
                   <!-- 文本消息 -->
-                  <template v-if="msg.msg_type === 'text'">{{ msg.content }}</template>
-                  <!-- 图片消息：最大宽度 250px，高度按原图比例自适应，不裁切长图 -->
+                  <template v-if="firstMsg(item).msg_type === 'text'">{{ firstMsg(item).content }}</template>
+                  <!-- 同分钟连续图片：合并成微信式九宫格，最多显示 9 张，超出叠加 +N，
+                       点任意缩略图进入可左右切换的大图画廊 -->
+                  <div v-else-if="isGroup(item)" class="chat-image-grid">
+                    <div
+                      v-for="(url, index) in item.urls.slice(0, 9)"
+                      :key="index"
+                      class="grid-thumb-wrap"
+                    >
+                      <el-image
+                        :src="url"
+                        :preview-src-list="item.urls"
+                        :initial-index="index"
+                        fit="cover"
+                        class="grid-thumb"
+                        preview-teleported
+                      />
+                      <div
+                        v-if="index === 8 && item.urls.length > 9"
+                        class="grid-more"
+                      >
+                        +{{ item.urls.length - 9 }}
+                      </div>
+                    </div>
+                  </div>
+                  <!-- 单张图片：最大宽度 250px，高度按原图比例自适应，不裁切长图 -->
                   <el-image
-                    v-else-if="msg.msg_type === 'image'"
-                    :src="msg.image_url"
-                    :preview-src-list="[msg.image_url]"
+                    v-else-if="firstMsg(item).msg_type === 'image'"
+                    :src="firstMsg(item).image_url"
+                    :preview-src-list="[firstMsg(item).image_url]"
                     fit="contain"
                     class="chat-image"
                     preview-teleported
                   />
                   <!-- 订单卡片消息 -->
-                  <div v-else-if="msg.msg_type === 'order' && msg.order" class="order-card">
+                  <div v-else-if="firstMsg(item).msg_type === 'order' && firstMsg(item).order" class="order-card">
                     <div class="order-card-head">
-                      <span class="order-no">订单 #{{ msg.order.order_no || msg.order.id }}</span>
-                      <el-tag :type="statusMeta(msg.order.status).tagType" size="small">
-                        {{ statusMeta(msg.order.status).label }}
+                      <span class="order-no">订单 #{{ firstMsg(item).order.order_no || firstMsg(item).order.id }}</span>
+                      <el-tag :type="statusMeta(firstMsg(item).order.status).tagType" size="small">
+                        {{ statusMeta(firstMsg(item).order.status).label }}
                       </el-tag>
                     </div>
                     <div class="order-items">
-                      <div v-for="(item, index) in msg.order.items" :key="item.id ?? index" class="order-line">
-                        <span>{{ item.dish_name }} ×{{ item.quantity }}</span>
-                        <span>¥{{ formatMoney(item.unit_price * item.quantity) }}</span>
+                      <div v-for="(orderItem, index) in firstMsg(item).order.items" :key="orderItem.id ?? index" class="order-line">
+                        <span>{{ orderItem.dish_name }} ×{{ orderItem.quantity }}</span>
+                        <span>¥{{ formatMoney(orderItem.unit_price * orderItem.quantity) }}</span>
                       </div>
-                      <div v-if="!msg.order.items || msg.order.items.length === 0" class="muted">暂无菜品明细</div>
+                      <div v-if="!firstMsg(item).order.items || firstMsg(item).order.items.length === 0" class="muted">暂无菜品明细</div>
                     </div>
                     <div class="order-card-foot">
-                      <span>{{ msg.order.delivery_time }}</span>
-                      <strong>合计 ¥{{ formatMoney(msg.order.total_amount) }}</strong>
+                      <span>{{ firstMsg(item).order.delivery_time }}</span>
+                      <strong>合计 ¥{{ formatMoney(firstMsg(item).order.total_amount) }}</strong>
                     </div>
-                    <div v-if="msg.order.shipping_address" class="order-address">
-                      收货：{{ msg.order.shipping_receiver }} {{ msg.order.shipping_phone }} {{ msg.order.shipping_address }}
+                    <div v-if="firstMsg(item).order.shipping_address" class="order-address">
+                      收货：{{ firstMsg(item).order.shipping_receiver }} {{ firstMsg(item).order.shipping_phone }} {{ firstMsg(item).order.shipping_address }}
                     </div>
                   </div>
-                  <template v-else>{{ msg.content || '[订单信息已不存在]' }}</template>
+                  <template v-else>{{ firstMsg(item).content || '[订单信息已不存在]' }}</template>
                 </div>
                 <div class="msg-meta">
-                  {{ formatTime(msg.created_at) }}
-                  <span v-if="msg.sender_type === 'user' && msg.read_at"> · 已读</span>
+                  {{ formatTime(lastMsg(item).created_at) }}
+                  <span v-if="firstMsg(item).sender_type === 'user' && lastMsg(item).read_at"> · 已读</span>
                 </div>
               </div>
-              <el-avatar v-if="msg.sender_type === 'admin'" :size="34" class="msg-avatar admin-avatar">
+              <el-avatar v-if="firstMsg(item).sender_type === 'admin'" :size="34" class="msg-avatar admin-avatar">
                 客服
               </el-avatar>
             </template>
@@ -340,6 +364,9 @@ const customerServiceStore = useCustomerServiceStore();
 // 当前客服 WebSocket 是否已连接（跟随全局 Store 状态展示连接提示）
 const wsConnected = computed(() => customerServiceStore.wsConnected);
 
+// 消息展示单元：按「同发送方同分钟连续图片」合并后的列表，供聊天窗口 v-for 使用
+const displayItems = computed(() => buildDisplayItems(messages.value));
+
 // 页面卸载时取消对全局客服事件的订阅句柄
 let unsubscribeSocket = null;
 
@@ -409,6 +436,85 @@ function formatTime(value) {
   }
   const text = String(value).replace('T', ' ');
   return text.slice(0, 16);
+}
+
+/**
+ * 把后端 ISO 时间截取到「YYYY-MM-DD HH:mm」，作为同一自然分钟的比较键。
+ * 与 App 端按 年/月/日/时/分 判定同分钟的规则保持一致。
+ * @param {string} value 后端 ISO 时间字符串
+ * @returns {string} 分钟键，无时间返回空串
+ */
+function minuteKeyOf(value) {
+  if (!value) {
+    return '';
+  }
+  return String(value).replace('T', ' ').slice(0, 16);
+}
+
+/**
+ * 把原始消息列表转换为页面展示单元（与 App 端 groupChatMessagesForDisplay 规则一致）：
+ * 同一发送方、同一自然分钟、在原列表中连续出现的图片消息合并为一个展示单元，
+ * 其它消息各自独立成单元。合并后聊天里多张图片只占一个气泡、一个时间标签。
+ * 返回的每个单元：{ key, messages, urls }，key 取组内首条消息 id 保证列表项稳定复用；
+ * urls 为过滤空地址后的图片列表，供九宫格与大图画廊按同一顺序展示。
+ * @param {Array<object>} list 时间正序的原始消息
+ * @returns {Array<{key: string, messages: Array<object>, urls: Array<string>}>} 展示单元
+ */
+function buildDisplayItems(list) {
+  const items = [];
+  let currentImages = null;
+
+  for (const msg of list) {
+    const isImage = msg.msg_type === 'image' && !!msg.created_at;
+    if (isImage && currentImages) {
+      const last = currentImages.messages[currentImages.messages.length - 1];
+      if (
+        last.sender_type === msg.sender_type &&
+        last.sender_id === msg.sender_id &&
+        minuteKeyOf(last.created_at) === minuteKeyOf(msg.created_at)
+      ) {
+        // 同一分钟、同一发送方且原列表连续：并入当前图片组
+        currentImages.messages.push(msg);
+        continue;
+      }
+    }
+
+    // 不能并入：结束当前图片组，本条消息独立成组
+    currentImages = null;
+    const item = {
+      // 用组内首条消息 id 作稳定 key，后续同组图片进来时 key 不变、DOM 可复用
+      key: `msg-${msg.id}`,
+      messages: [msg],
+      urls: [],
+    };
+    items.push(item);
+    if (isImage) {
+      currentImages = item;
+    }
+  }
+
+  // 每个展示单元的预览地址在末尾统一生成，保证分组增长后 urls 始终是最新顺序
+  for (const item of items) {
+    item.urls = item.messages
+      .map((msg) => String(msg.image_url || '').trim())
+      .filter(Boolean);
+  }
+  return items;
+}
+
+/** 展示单元首条消息：决定发送方、气泡类型与业务内容 */
+function firstMsg(item) {
+  return item.messages[0];
+}
+
+/** 展示单元最后一条消息：决定时间标签与已读状态（与 App 取组内最后一条一致） */
+function lastMsg(item) {
+  return item.messages[item.messages.length - 1];
+}
+
+/** 是否为「同分钟连续图片」合并组（单张图片仍走原有单图气泡） */
+function isGroup(item) {
+  return item.messages.length > 1;
 }
 
 /**
@@ -1092,6 +1198,49 @@ onBeforeUnmount(() => {
   height: auto;
   max-width: 250px;
   object-fit: contain;
+}
+
+/* 同分钟连续图片合并组的九宫格：三列等宽方形缩略图，与 App 端展示规则一致 */
+.chat-image-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 76px);
+  gap: 3px;
+}
+
+.grid-thumb-wrap {
+  position: relative;
+  width: 76px;
+  height: 76px;
+}
+
+.grid-thumb {
+  width: 76px;
+  height: 76px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+/* 缩略图统一按方形裁切填满，避免长图把格子撑高 */
+.grid-thumb :deep(.el-image__inner) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 超过 9 张时最后一张叠加「+N」蒙层，点击仍从该张进入大图画廊 */
+.grid-more {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background-color: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .order-card {
