@@ -35,8 +35,8 @@
         empty-text="暂无订单"
         style="width: 100%"
       >
-        <el-table-column label="订单号" width="90">
-          <template #default="{ row }">#{{ row.id }}</template>
+        <el-table-column label="订单号" width="160">
+          <template #default="{ row }">#{{ row.order_no || row.id }}</template>
         </el-table-column>
         <el-table-column label="用户" width="100">
           <template #default="{ row }">用户 #{{ row.user_id }}</template>
@@ -148,7 +148,7 @@
       @closed="resetCancelDialog"
     >
       <p class="cancel-dialog-tip">
-        订单 #{{ cancelTarget?.id }} 取消后不可恢复，请填写拒单原因告知用户。
+        订单 #{{ cancelTarget?.order_no || cancelTarget?.id }} 取消后不可恢复，请填写拒单原因告知用户。
       </p>
       <el-input
         v-model="cancelReason"
@@ -313,7 +313,7 @@ async function handleUpdateStatus(row, targetStatus, cancelReason) {
   try {
     await updateOrderStatus(row.id, targetStatus, cancelReason);
     const meta = statusMeta(targetStatus);
-    ElMessage.success(`订单 #${row.id} 已更新为「${meta.label}」`);
+    ElMessage.success(`订单 #${row.order_no || row.id} 已更新为「${meta.label}」`);
     await loadOrders();
     return true;
   } catch (error) {

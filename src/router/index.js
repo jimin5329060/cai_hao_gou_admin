@@ -29,6 +29,12 @@ const routes = [
         component: () => import('../views/OrderManageView.vue'),
         meta: { title: '订单管理', requiresAuth: true },
       },
+      {
+        path: 'customer-service',
+        name: 'CustomerService',
+        component: () => import('../views/CustomerServiceView.vue'),
+        meta: { title: '客服工作台', requiresAuth: true },
+      },
     ],
   },
   {

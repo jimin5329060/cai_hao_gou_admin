@@ -32,6 +32,8 @@ export default defineConfig(({ mode }) => {
           target: apiTarget,
           // 开启跨域，代理层不阻止跨域请求
           changeOrigin: true,
+          // 同时代理客服 WebSocket（/api/v1/ws/customer-service）升级请求
+          ws: true,
         },
       },
     },
