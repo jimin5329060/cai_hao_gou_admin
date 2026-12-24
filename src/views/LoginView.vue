@@ -10,7 +10,7 @@
       <div class="login-header">
         <div class="logo-dot"></div>
         <div>
-          <div class="title">菜好购 · 管理后台</div>
+          <div class="title">菜好记 · 管理后台</div>
           <div class="subtitle">请使用管理员账号登录</div>
         </div>
       </div>

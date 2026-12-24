@@ -9,7 +9,7 @@
     <el-aside width="200px" class="sidebar">
       <div class="brand">
         <span class="brand-dot"></span>
-        <span>菜好购后台</span>
+        <span>菜好记后台</span>
       </div>
       <el-menu
         :default-active="activeMenu"

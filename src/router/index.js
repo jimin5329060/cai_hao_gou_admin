@@ -65,7 +65,7 @@ router.beforeEach((to) => {
 
   // 设置浏览器标签标题
   if (to.meta.title) {
-    document.title = `${to.meta.title} · 菜好购管理后台`;
+    document.title = `${to.meta.title} · 菜好记管理后台`;
   }
   return true;
 });
