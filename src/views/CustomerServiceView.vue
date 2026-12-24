@@ -28,7 +28,7 @@
           :class="{ active: activeConversation && activeConversation.id === conv.id }"
           @click="selectConversation(conv)"
         >
-          <el-avatar :size="40" :src="conv.user_avatar || undefined" class="conv-avatar">
+          <el-avatar :size="40" :src="resolveAssetUrl(conv.user_avatar) || undefined" class="conv-avatar">
             {{ avatarText(conv) }}
           </el-avatar>
           <div class="conv-main">
@@ -99,7 +99,7 @@
               <el-avatar
                 v-if="firstMsg(item).sender_type === 'user'"
                 :size="34"
-                :src="activeConversation.user_avatar || undefined"
+                :src="resolveAssetUrl(activeConversation.user_avatar) || undefined"
                 class="msg-avatar"
               >
                 {{ avatarText(activeConversation) }}
@@ -135,8 +135,8 @@
                   <!-- 单张图片：最大宽度 250px，高度按原图比例自适应，不裁切长图 -->
                   <el-image
                     v-else-if="firstMsg(item).msg_type === 'image'"
-                    :src="firstMsg(item).image_url"
-                    :preview-src-list="[firstMsg(item).image_url]"
+                    :src="resolveAssetUrl(firstMsg(item).image_url)"
+                    :preview-src-list="[resolveAssetUrl(firstMsg(item).image_url)]"
                     fit="contain"
                     class="chat-image"
                     preview-teleported
@@ -145,7 +145,7 @@
                   <div v-else-if="firstMsg(item).msg_type === 'voice'" class="voice-bubble">
                     <audio
                       v-if="firstMsg(item).voice_url"
-                      :src="firstMsg(item).voice_url"
+                      :src="resolveAssetUrl(firstMsg(item).voice_url)"
                       controls
                       preload="none"
                       class="voice-player"
@@ -250,7 +250,7 @@
         <div class="side-section">
           <div class="side-title">用户信息</div>
           <div class="user-card">
-            <el-avatar :size="52" :src="activeConversation.user_avatar || undefined">
+            <el-avatar :size="52" :src="resolveAssetUrl(activeConversation.user_avatar) || undefined">
               {{ avatarText(activeConversation) }}
             </el-avatar>
             <div class="user-card-info">
@@ -335,6 +335,7 @@ import {
   uploadChatImage,
 } from '../api/customerService';
 import { useCustomerServiceStore } from '../store/customerService';
+import { resolveAssetUrl, resolveAssetUrlList } from '../utils/assetUrl';
 
 // 快捷回复短语（客服点击后填入输入框）
 const QUICK_REPLIES = [
@@ -510,9 +511,8 @@ function buildDisplayItems(list) {
 
   // 每个展示单元的预览地址在末尾统一生成，保证分组增长后 urls 始终是最新顺序
   for (const item of items) {
-    item.urls = item.messages
-      .map((msg) => String(msg.image_url || '').trim())
-      .filter(Boolean);
+    // 归一化历史 MinIO 明文地址，避免 HTTPS 后台里的图片被浏览器按混合内容拦截
+    item.urls = resolveAssetUrlList(item.messages.map((msg) => msg.image_url));
   }
   return items;
 }

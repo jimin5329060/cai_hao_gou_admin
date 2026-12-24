@@ -33,8 +33,8 @@
           <template #default="{ row }">
             <el-image
               v-if="row.image"
-              :src="row.image"
-              :preview-src-list="[row.image]"
+              :src="resolveAssetUrl(row.image)"
+              :preview-src-list="[resolveAssetUrl(row.image)]"
               fit="cover"
               preview-teleported
               class="dish-thumb"
@@ -128,7 +128,7 @@
           <div class="image-uploader">
             <el-image
               v-if="form.image"
-              :src="form.image"
+              :src="resolveAssetUrl(form.image)"
               fit="cover"
               class="upload-preview"
             />
@@ -243,6 +243,7 @@ import {
   updateDishStatus,
   uploadDishImage,
 } from '../api/dish';
+import { resolveAssetUrl } from '../utils/assetUrl';
 
 // ---------------- 列表状态 ----------------
 // 全部菜品（后端返回含已下架）
